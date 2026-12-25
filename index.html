@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Помічник перекладача</title>
+<style>
+:root{--bg:#eef3f6;--card:#fff;--text:#14252f;--line:#b7c8d2;--accent:#0b6478;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1c23;--card:#172a34;--text:#e7f0f4;--line:#35505e;--accent:#6cc8da;--on:#06222a;color-scheme:dark}}
+body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--text);font:17px/1.5 system-ui,sans-serif}
+h1{font-family:Georgia,serif;font-size:1.7rem;margin:8px 0}
+textarea,select,button{box-sizing:border-box;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:10px}
+textarea,select{width:100%;margin:4px 0 12px}
+button{background:var(--accent);color:var(--on);border:0;margin:0 8px 8px 0}
+section{border-top:2px solid var(--line);padding-top:12px;margin-top:16px}
+</style>
+</head>
+<body>
+<h1>Помічник перекладача</h1>
+<p>Розділіть довгий текст на частини, перекладіть кожну у своєму ШІ-чаті та зберіть результат. Ця сторінка нікуди не надсилає ваш текст.</p>
+<label>Текст для перекладу<textarea id="src" rows="8"></textarea></label>
+<label>Мова перекладу<select id="lang"><option>українською</option><option>англійською</option><option>польською</option><option>німецькою</option></select></label>
+<button id="split">Розділити на частини</button>
+<div id="parts"></div>
+<section id="end" hidden>
+<button id="join">Зібрати переклад</button>
+<textarea id="out" rows="8" aria-label="Готовий переклад"></textarea>
+<button id="copy">Копіювати переклад</button>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+function chunks(text,max=2500){
+  const res=[];let cur='';
+  for(let p of text.trim().split(/\n\s*\n/)){
+    while(p.length>max){
+      let i=p.lastIndexOf(' ',max); if(i<1)i=max;
+      if(cur){res.push(cur);cur='';}
+      res.push(p.slice(0,i)); p=p.slice(i).trim();
+    }
+    if(cur && cur.length+p.length>max){res.push(cur);cur='';}
+    cur+=(cur?'\n\n':'')+p;
+  }
+  if(cur)res.push(cur);
+  return res;
+}
+async function copy(text,btn){
+  try{await navigator.clipboard.writeText(text);btn.textContent='Скопійовано';}
+  catch(e){btn.textContent='Не вдалося скопіювати';}
+}
+$('split').onclick=()=>{
+  const list=chunks($('src').value);
+  if($('parts').textContent && !confirm('Замінити частини? Вставлені переклади зникнуть.'))return;
+  $('parts').innerHTML='';
+  list.forEach((part,i)=>{
+    const s=document.createElement('section');
+    s.innerHTML=`<h2>Частина ${i+1} з ${list.length}</h2><button>Копіювати промт</button><textarea rows="5" placeholder="Вставте сюди переклад цієї частини"></textarea>`;
+    const b=s.querySelector('button');
+    b.onclick=()=>copy(`Переклади текст ${$('lang').value}. Збережи зміст, стиль і абзаци. Нічого не пропускай і не додавай. Виведи лише переклад.\n\n${part}`,b);
+    $('parts').append(s);
+  });
+  $('end').hidden=!list.length;
+};
+$('join').onclick=()=>{
+  const t=[...document.querySelectorAll('#parts textarea')].map((a,i)=>a.value.trim()||`[Немає перекладу частини ${i+1}]`);
+  $('out').value=t.join('\n\n');
+};
+$('copy').onclick=()=>copy($('out').value,$('copy'));
+</script>
+</body>
+</html>
